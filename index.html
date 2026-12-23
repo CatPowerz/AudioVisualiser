@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Audio Visualizer</title>
+    <style>
+        body {
+            background-color: #000;
+            color: white;
+            font-family: sans-serif;
+            margin: 0;
+            overflow: hidden;
+        }
+        .controls {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: rgba(20, 20, 20, 0.8);
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 1px solid #333;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .file-btn {
+            background: #222;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            cursor: pointer;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        .file-btn:hover {
+            background: #333;
+        }
+        #fileName {
+            font-size: 14px;
+            color: #aaa;
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <label for="file" class="file-btn">Choose Audio</label>
+        <span id="fileName">Frontline - Qcumber (me)</span>
+        <input type="file" id="file" accept="audio/*">
+        <audio id="audio" src="music.wav" controls></audio>
+        
+    </div>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const file = document.getElementById("file");
+        const fileName = document.getElementById("fileName");
+        const audio = document.getElementById("audio");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.onresize = resize;
+        resize();
+
+        file.onchange = () => {
+            if (!file.files.length) return;
+            fileName.textContent = file.files[0].name;
+            audio.src = URL.createObjectURL(file.files[0]);
+        };
+
+        let audioCtx;
+        let analyzer;
+        let data;
+
+        audio.onplay = () => {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+
+                const source = audioCtx.createMediaElementSource(audio);
+                analyzer = audioCtx.createAnalyser();
+
+                source.connect(analyzer);
+                analyzer.connect(audioCtx.destination);
+
+                analyzer.fftSize = 128;
+                analyzer.smoothingTimeConstant = 0.6;
+
+                data = new Uint8Array(analyzer.frequencyBinCount);
+
+                draw();
+            }
+
+            audioCtx.resume();
+        };
+
+        function draw() {
+            analyzer.getByteFrequencyData(data);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const centerX = canvas.width / 2;
+            const barWidth = centerX / data.length;
+            const center = canvas.height / 2;
+
+            for (let i = 0; i < data.length; i++) {
+                const height = (data[i] / 255) * center;
+
+                ctx.fillStyle = `hsl(${i * 3 + data[i]}, 80%, 60%)`;
+
+                ctx.fillRect(
+                    centerX + i * barWidth,
+                    center - height,
+                    barWidth - 2,
+                    height * 2
+                );
+
+                ctx.fillRect(
+                    centerX - (i + 1) * barWidth,
+                    center - height,
+                    barWidth - 2,
+                    height * 2
+                );
+            }
+
+            requestAnimationFrame(draw);
+        }
+    </script>
+</body>
+</html>
